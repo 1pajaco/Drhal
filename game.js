@@ -2,11 +2,12 @@ var config = {
     width: 1000,
     height: 900,
     backgroundColor: 0x000000,
-    scene: [MainMenu,Scene1,PauseMenu,Death],
+    scene: [MainMenu,Scene1,PauseMenu,Death,Powers],
     physics: {
       default: "arcade",
       arcade: {
-        debug: false
+        debug: false,
+        quadTree: true
       }
     }
   }
