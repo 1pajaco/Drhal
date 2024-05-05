@@ -8,7 +8,7 @@ class MainMenu extends Phaser.Scene {
         this.add.text(300, 100, 'Drhal', { fontSize: '128px', fill: '#fff' });
 
         //start
-        let startButtonRect = this.add.rectangle(500, 300, 200, 50, 0x123456)
+        let startButtonRect = this.add.rectangle(500, 300, 250, 50, 0x123456)
             .setInteractive()
             .on('pointerdown', () => this.startGame());
         startButtonRect.setStrokeStyle(2, 0xffffff);
@@ -16,8 +16,16 @@ class MainMenu extends Phaser.Scene {
 
         Phaser.Display.Align.In.Center(startButton, startButtonRect);
 
+        //instructions
+          let instructionsRect = this.add.rectangle(500, 350, 250, 50, 0x123456)
+          .setInteractive()
+          .on('pointerdown', () => this.openInstructions());
+          instructionsRect.setStrokeStyle(2, 0xffffff);
+          let instructionsButton = this.add.text(400, 350, 'Instructions', { fontSize: '32px', fill: '#fff' })
+          Phaser.Display.Align.In.Center(instructionsButton, instructionsRect);
+
         //options
-        let optionsRect = this.add.rectangle(500, 400, 200, 50, 0x123456)
+        let optionsRect = this.add.rectangle(500, 400, 250, 50, 0x123456)
             .setInteractive()
             .on('pointerdown', () => this.openOptions());
         optionsRect.setStrokeStyle(2, 0xffffff);
@@ -25,7 +33,7 @@ class MainMenu extends Phaser.Scene {
         Phaser.Display.Align.In.Center(optionsButton, optionsRect);
       
         //quit
-        let quitRect = this.add.rectangle(500, 500, 200, 50, 0x123456)
+        let quitRect = this.add.rectangle(500, 500, 250, 50, 0x123456)
             .setInteractive()
             .on('pointerdown', () => this.quit());
         quitRect.setStrokeStyle(2, 0xffffff);
@@ -45,4 +53,8 @@ class MainMenu extends Phaser.Scene {
         this.game.destroy(true);
         window.close();
       }
+
+    openInstructions() {
+      this.scene.start('Instructions');
+    }
 }
