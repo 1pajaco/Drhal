@@ -17,13 +17,16 @@
 class Scene1 extends Phaser.Scene {
   constructor() {
     super("Scene1");
-  }
+  } 
 
   preload() {
     this.load.image("sprt", "img/ghost.png");
     this.load.image("projectile", "img/projectile.png");
     this.load.image("slime", "img/slime.png");
     this.load.image("background", "img/background.png");
+    this.load.image("exp", "img/gem.png");
+    this.load.spritesheet("player", "img/player.png", { frameWidth: 16, frameHeight: 16 });
+
   }
 
   create() {
@@ -52,6 +55,7 @@ class Scene1 extends Phaser.Scene {
     //fill experiance pool
     for (let i = 0; i < this.expPool.maxSize; i++) {
       let exp = this.expPool.create(0, 0, 'exp');
+      exp.setScale(0.15);
       exp.setActive(false).setVisible(false);
     }
     
@@ -66,7 +70,7 @@ class Scene1 extends Phaser.Scene {
 
     //create projectile
     this.projectilePool = this.physics.add.group({
-      maxSize: 150,
+      maxSize: 50,
     });
     //fill projectile pool
     for (let i = 0; i < this.projectilePool.maxSize; i++) {
@@ -106,7 +110,7 @@ class Scene1 extends Phaser.Scene {
     // Stage and score display
     this.stageT = this.add.text(20, 40, 'Stage', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
     this.scoreT = this.add.text(20, 70, 'Score', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
-    this.playerHPT = this.add.text(800, 60, 'HP', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
+    this.playerHPT = this.add.text(800, 80, 'HP', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
     this.expT = this.add.text(20, 100, 'EXP', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
 
     // Set the text to not scroll with the camera
@@ -116,9 +120,8 @@ class Scene1 extends Phaser.Scene {
     this.expT.setScrollFactor(0);
     
     // Create player
-    this.player = this.physics.add.sprite(this.worldWidth / 2, this.worldHeight / 2, "temp");
-    this.player.displayWidth = 50;
-    this.player.displayHeight = 50;
+    this.player = this.physics.add.sprite(this.worldWidth / 2, this.worldHeight / 2, "player");
+    this.player.setScale(3);
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(5);
 
@@ -126,14 +129,42 @@ class Scene1 extends Phaser.Scene {
       playerStartY: this.worldHeight / 2,
       playerStartX: this.worldWidth / 2,
       playerHP: 5,
+      playerMaxHP: 5,
       isInv: false,
       invDuration: 1301,
       invTimer: 0,
       projectileDamage: 100,
+      projectileSpeed: 10,
       expCount: 0,
       speed: 300
     };
-    this.playerHPT;
+
+    this.anims.create({
+      key: 'player_walk_down',
+      frames: this.anims.generateFrameNumbers('player', { start: 0, end: 2 }),
+      frameRate: 5,
+      repeat: -1
+    });
+    this.anims.create({
+      key: 'player_walk_up',
+      frames: this.anims.generateFrameNumbers('player', { start: 36, end: 38 }),
+      frameRate: 5,
+      repeat: -1
+    });
+    
+    this.anims.create({
+      key: 'player_walk_left',
+      frames: this.anims.generateFrameNumbers('player', { start: 12, end: 14 }),
+      frameRate: 5,
+      repeat: -1
+    });
+    this.anims.create({
+      key: 'player_walk_right',
+      frames: this.anims.generateFrameNumbers('player', { start: 24, end: 26 }),
+      frameRate: 5,
+      repeat: -1
+    });
+
     //player movment keys
     this.keys = this.input.keyboard.addKeys("W,A,S,D,LEFT,RIGHT,UP,DOWN");
 
@@ -204,7 +235,7 @@ class Scene1 extends Phaser.Scene {
         this.scoreT.setText("Score: " + this.actScore);
     }
     if (this.playerHPT.text !== "HP: " + this.playerSettings.playerHP) {
-        this.playerHPT.setText("HP: " + this.playerSettings.playerHP);
+        this.playerHPT.setText("HP: " + this.playerSettings.playerHP + " / " + this.playerSettings.playerMaxHP);
     }
     if (this.expT.text !== "EXP: " + this.playerSettings.expCount) {
         this.expT.setText("EXP: " + this.playerSettings.expCount);
@@ -235,7 +266,14 @@ class Scene1 extends Phaser.Scene {
     //move sprt and handle projectile sprt collision
     this.spritePool.children.iterate((sprt) => {
       if (sprt.visible && sprt.active){
-        this.physics.moveTo(sprt, this.player.x, this.player.y, this.sprtSpeed);
+        this.physics.moveToObject(sprt, this.player, this.sprtSpeed);
+
+        if(sprt.x < this.player.x){
+          sprt.setFlipX(true);
+        }else{
+          sprt.setFlipX(false);
+        }
+      
       }
     }, this);
 
@@ -245,15 +283,19 @@ class Scene1 extends Phaser.Scene {
     // Player movement
     if (this.keys.A.isDown || this.keys.LEFT.isDown) {
       this.player.setVelocityX(-this.playerSettings.speed);
+      this.player.play('player_walk_left', true);
     }
     if (this.keys.W.isDown || this.keys.UP.isDown) {
         this.player.setVelocityY(-this.playerSettings.speed);
+        this.player.play('player_walk_up', true);
     }
     if (this.keys.S.isDown || this.keys.DOWN.isDown) {
         this.player.setVelocityY(this.playerSettings.speed);
+        this.player.play('player_walk_down', true);
     }
     if (this.keys.D.isDown || this.keys.RIGHT.isDown) {
         this.player.setVelocityX(this.playerSettings.speed);
+        this.player.play('player_walk_right', true);
     }
 
     //handle death
@@ -262,7 +304,7 @@ class Scene1 extends Phaser.Scene {
     }
 
     //handle player powers
-    if(this.playerSettings.expCount == this.counter && this.goIn && this.playerSettings.expCount != 0){
+    if(this.playerSettings.expCount >= this.counter && this.goIn && this.playerSettings.expCount != 0){
       if (this.scene.isActive('Powers')) {
         this.scene.stop('Powers');
         this.scene.resume('Scene1');
@@ -273,6 +315,8 @@ class Scene1 extends Phaser.Scene {
       this.goIn = false;
       console.log("Current player speed " + this.playerSettings.speed);
       console.log("Current player damage " + this.playerSettings.projectileDamage);
+      console.log("Current player Projectile speed " + this.playerSettings.projectileSpeed);
+      console.log("Current player hp " + this.playerSettings.playerHP);
     }
     if(this.playerSettings.expCount % this.counter == 1 && this.goIn == false){
       this.goIn = true;
@@ -292,12 +336,13 @@ class Scene1 extends Phaser.Scene {
         projectile.setActive(true).setVisible(true);
         projectile.setPosition(this.player.x, this.player.y);
 
+        projectile.setVelocity(this.playerSettings.projectileSpeed);
+
         const worldX = this.input.activePointer.worldX;
         const worldY = this.input.activePointer.worldY;
 
         this.physics.moveTo(projectile, worldX, worldY, 500);
 
-        const worldBounds = this.physics.world.bounds;
         projectile.body.setCollideWorldBounds(true);
 
         projectile.body.onWorldBounds = true

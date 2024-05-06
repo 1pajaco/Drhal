@@ -6,34 +6,67 @@ class Powers extends Phaser.Scene {
     create() {
         this.overlay = this.add.rectangle(0, 0, this.sys.game.config.width, this.sys.game.config.height, 0x000000, 0.5);
         this.overlay.setOrigin(0);
-        
-        this.speedPowerSquare = this.add.rectangle(config.width / 4, config.height / 2, 400, 150, 0x808080);
-        this.projectileDamagePowerSquare = this.add.rectangle(config.width / 2 + config.width / 4, config.height / 2, 400, 150, 0x808080);
-        
-        this.add.rectangle(this.speedPowerSquare.x, this.speedPowerSquare.y, 250, 50, 0x123456);
-        this.speedPowerText = this.add.text(this.speedPowerSquare.x - 100, this.speedPowerSquare.y - 10, 'Increase Speed', { fontSize: '24px', fill: '#FFFFFF' });
-        
-        this.add.rectangle(this.projectileDamagePowerSquare.x + 5, this.projectileDamagePowerSquare.y, 250, 50, 0x123456);
-        this.projectileDamagePowerText = this.add.text(this.projectileDamagePowerSquare.x - 100, this.projectileDamagePowerSquare.y - 10, 'Increase Damage', { fontSize: '24px', fill: '#FFFFFF' });
 
-        this.speedPowerSquare.setInteractive();
-        this.projectileDamagePowerSquare.setInteractive();
+        // Define the powers
+        const powers = [
+            { name: ' Player Speed', apply: this.applySpeedPower },
+            { name: ' Player Damage', apply: this.applyProjectileDamagePower },
+            { name: '   Player HP', apply: this.applyHpPower },
+            { name: 'Projectile Speed', apply: this.applyProjectileSpeedPower }
+            //{ name: '   Fire Rate', apply: this.applyFireRatePower } 
+        ];
 
-        this.speedPowerSquare.on('pointerdown', this.applySpeedPower, this);
-        this.projectileDamagePowerSquare.on('pointerdown', this.applyProjectileDamagePower, this);
+        // Shuffle the powers and take the first two
+        const selectedPowers = Phaser.Utils.Array.Shuffle(powers).slice(0, 2);
+
+        // Create the rectangles for the selected powers
+        this.powerSquare1 = this.add.rectangle(config.width / 4, config.height / 2, 400, 150, 0x808080);
+        this.powerSquare2 = this.add.rectangle(config.width / 2 + config.width / 4, config.height / 2, 400, 150, 0x808080);
+
+        // Assign the powers to the rectangles
+        this.assignPowerToRectangle(this.powerSquare1, selectedPowers[0]);
+        this.assignPowerToRectangle(this.powerSquare2, selectedPowers[1]);
+    }
+
+    assignPowerToRectangle(rectangle, power) {
+        this.add.rectangle(rectangle.x, rectangle.y, 290, 50, 0x123456);
+        if(power.name === 'Projectile Speed') {
+            this.add.text(rectangle.x - 120, rectangle.y - 10, power.name, { fontSize: '24px', fill: '#FFFFFF' });
+        }else{
+            this.add.text(rectangle.x - 100, rectangle.y - 10, power.name, { fontSize: '24px', fill: '#FFFFFF' });
+        }
+        rectangle.setInteractive();
+        rectangle.on('pointerdown', power.apply, this);
     }
 
     applySpeedPower() {
-        // Apply speed power
         this.scene.get('Scene1').playerSettings.speed += 10;
         this.scene.stop("Powers");
         this.scene.resume("Scene1");
     }
 
     applyProjectileDamagePower() {
-        // Apply projectile damage power
         this.scene.get('Scene1').playerSettings.projectileDamage += 10;
         this.scene.stop("Powers");
         this.scene.resume("Scene1");
     }
+
+    applyHpPower() {
+        this.scene.get('Scene1').playerSettings.playerMaxHP += 2;
+        this.scene.get('Scene1').playerSettings.playerHP += 2;
+        this.scene.stop("Powers");
+        this.scene.resume("Scene1");
+    }
+
+    applyProjectileSpeedPower() {
+        this.scene.get('Scene1').playerSettings.projectileSpeed += 10;
+        this.scene.stop("Powers");
+        this.scene.resume("Scene1");
+    }
+
+    // applyFireRatePower() {
+    //     this.scene.get('Scene1').fireInterval = Math.max(100, this.scene.get('Scene1').fireInterval - 100);
+    //     this.scene.stop("Powers");
+    //     this.scene.resume("Scene1");
+    //   }
 }
