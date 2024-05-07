@@ -46,7 +46,7 @@ class MainMenu extends Phaser.Scene {
       }
       
     openOptions() {
-        this.scene.start('OptionsScene');
+        this.scene.start('MainMenu');
       }
       
     quit() {

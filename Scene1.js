@@ -20,11 +20,15 @@ class Scene1 extends Phaser.Scene {
   } 
 
   preload() {
-    this.load.image("sprt", "img/ghost.png");
     this.load.image("projectile", "img/projectile.png");
+    this.load.image("enemyProjectile", "img/enemyProjectile.png");
+    this.load.image("sprt", "img/ghost.png");
     this.load.image("slime", "img/slime.png");
-    this.load.image("background", "img/background.png");
+    this.load.image("mage", "img/mage.png");
+    this.load.image("background", "img/background.jpg");
     this.load.image("exp", "img/gem.png");
+    this.load.image("heart", "img/heart.png");
+    this.load.image("rock", "img/kamen.png");
     this.load.spritesheet("player", "img/player.png", { frameWidth: 16, frameHeight: 16 });
 
   }
@@ -32,10 +36,12 @@ class Scene1 extends Phaser.Scene {
   create() {
     // Global variables
 
+    this.enemy = null;
+
     // Background
     this.background = this.add.tileSprite(0, 0, this.worldWidth, this.worldHeight, "background");
     this.background.setOrigin(0); // Set origin to top-left corner
-    this.background.setScale(35); // Adjust scale for texture repetition
+    this.background.setScale(10); // Adjust scale for texture repetition
     this.background.setDepth(-5);
 
     //score variables
@@ -50,7 +56,7 @@ class Scene1 extends Phaser.Scene {
 
     //experiance pool
     this.expPool = this.physics.add.group({
-      maxSize: 500, 
+      maxSize: 50, 
     });
     //fill experiance pool
     for (let i = 0; i < this.expPool.maxSize; i++) {
@@ -61,8 +67,9 @@ class Scene1 extends Phaser.Scene {
     
     //sprite variables
     this.sprt;
-    this.sprtSpeed = 50;
+    this.sprtSpeed = 200;
     this.numSprt = 0;
+    this.count = 0;
 
     //powers variable
     this.goIn = true;
@@ -79,6 +86,17 @@ class Scene1 extends Phaser.Scene {
       projectile.displayWidth = 20;
       projectile.setActive(false).setVisible(false);
     }
+
+    //create enemy projectile
+    this.projectilePoolEnemy = this.physics.add.group({
+      maxSize: 50,
+    });
+    //fill projectile pool
+    for (let i = 0; i < this.projectilePoolEnemy.maxSize; i++) {
+      let projectile = this.projectilePoolEnemy.create(0, 0, 'enemyProjectile');
+      projectile.scale = 0.025;
+      projectile.setActive(false).setVisible(false);
+    }
     
     // Create sprite pool
     this.spritePool = this.physics.add.group({
@@ -90,9 +108,31 @@ class Scene1 extends Phaser.Scene {
     //fill sprite pool
     for (let i = 0; i < this.spritePool.maxSize; i++) {
       let sprite = this.spritePool.create(0, 0, 'sprt');
-      sprite.health = 100;
-      sprite.scale = 0.25;
       sprite.setActive(false).setVisible(false);
+    }
+
+    // Create ranged sprite pool
+    this.spritePoolRanged = this.physics.add.group({
+      maxSize: 50,
+      collideWorldBounds: true,
+      bounceX: 0.5, 
+      bounceY: 0.5
+    });
+    //fill ranged sprite pool
+    for (let i = 0; i < this.spritePoolRanged.maxSize; i++) {
+      let spriteRanged = this.spritePoolRanged.create(0, 0, 'mage');
+      spriteRanged.scale = 0.05;
+      spriteRanged.setActive(false).setVisible(false);
+    }
+
+    //create power up pool
+    this.powerUpPool = this.physics.add.group({
+      maxSize: 20,
+    });
+    for (let i = 0; i < this.powerUpPool.maxSize; i++) {
+      let PowerUp = this.powerUpPool.create(0, 0, 'heart');
+      PowerUp.scale = 0.15;
+      PowerUp.setActive(false).setVisible(false);
     }
 
     //projectile CD variables
@@ -108,10 +148,10 @@ class Scene1 extends Phaser.Scene {
     this.worldHeight = 2000; 
 
     // Stage and score display
-    this.stageT = this.add.text(20, 40, 'Stage', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
-    this.scoreT = this.add.text(20, 70, 'Score', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
-    this.playerHPT = this.add.text(800, 80, 'HP', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
-    this.expT = this.add.text(20, 100, 'EXP', { fontSize: '24px', fill: '#FFFFFF' }).setDepth(1);
+    this.stageT = this.add.text(20, 40, 'Stage', { fontSize: '24px', fill: '#FFFFFF',stroke: '#000000', strokeThickness: 0.5 }).setDepth(1);
+    this.scoreT = this.add.text(20, 70, 'Score', { fontSize: '24px', fill: '#FFFFFF',stroke: '#000000',strokeThickness: 0.5 }).setDepth(1);
+    this.playerHPT = this.add.text(800, 80, 'HP', { fontSize: '24px', fill: '#FFFFFF',stroke: '#000000', strokeThickness: 0.5}).setDepth(1);
+    this.expT = this.add.text(20, 100, 'EXP', { fontSize: '24px', fill: '#FFFFFF', stroke: '#000000', strokeThickness: 0.5  }).setDepth(1);
 
     // Set the text to not scroll with the camera
     this.stageT.setScrollFactor(0);
@@ -134,9 +174,10 @@ class Scene1 extends Phaser.Scene {
       invDuration: 1301,
       invTimer: 0,
       projectileDamage: 100,
-      projectileSpeed: 10,
+      projectileSpeed: 500,
       expCount: 0,
-      speed: 300
+      speed: 300,
+      pierce: 1,
     };
 
     this.anims.create({
@@ -164,19 +205,27 @@ class Scene1 extends Phaser.Scene {
       frameRate: 5,
       repeat: -1
     });
+    this.anims.create({
+      key: 'idle',
+      frames: this.anims.generateFrameNumbers('player', { start: 1, end: 1 }),
+      frameRate: 5,
+      repeat: -1
+    });
 
     //player movment keys
     this.keys = this.input.keyboard.addKeys("W,A,S,D,LEFT,RIGHT,UP,DOWN");
 
     // rectangle starting area
-    const rectWidth = 200; 
-    const rectHeight = 200; 
-    const rectX = this.worldWidth / 2 - rectWidth / 2;
-    const rectY = this.worldHeight / 2 - rectHeight / 2;
-    const graphics = this.add.graphics();
-    graphics.setDepth(-1);
-    graphics.fillStyle(0x808080, 1); 
-    graphics.fillRect(rectX, rectY, rectWidth, rectHeight);
+    // const rectWidth = 200; 
+    // const rectHeight = 200; 
+    // const rectX = this.worldWidth / 2 - rectWidth / 2;
+    // const rectY = this.worldHeight / 2 - rectHeight / 2;
+    // const graphics = this.add.graphics();
+    // graphics.setDepth(-1);
+    // graphics.fillStyle(0x808080, 1); 
+    // graphics.fillCircle(rectX, rectY, rectWidth, rectHeight);
+
+    this.add.image(this.worldWidth / 2, this.worldHeight / 2, 'rock').setDepth(-1);
 
     this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight);
 
@@ -213,9 +262,13 @@ class Scene1 extends Phaser.Scene {
 
     //collisions
     this.physics.add.overlap(this.projectilePool, this.spritePool, this.projectileSpriteCollision, null, this);
+    this.physics.add.overlap(this.projectilePool, this.spritePoolRanged, this.projectileSpriteCollision, null, this);
+    this.physics.add.overlap(this.projectilePoolEnemy, this.player, this.enemyProjectilePlayerCollision, null, this);
     this.physics.add.overlap(this.player, this.spritePool, this.playerSpriteCollision, null, this);
+    this.physics.add.overlap(this.player, this.spritePoolRanged, this.playerSpriteCollision, null, this);
     this.physics.add.overlap(this.player, this.expPool, this.playerExpCollision, null, this);
     this.physics.add.collider(this.spritePool, this.spritePool);
+    this.physics.add.overlap(this.player, this.powerUpPool, this.applyPowerUp, null, this);
 
   //bcreate
   }
@@ -241,27 +294,35 @@ class Scene1 extends Phaser.Scene {
         this.expT.setText("EXP: " + this.playerSettings.expCount);
     }
 
-    //create new sprites
-    if(this.score >= this.numSprt){ 
-      for (let i = 0; i <= this.numSprt; i++) {
-        let sprite = this.spritePool.getFirstDead(false);
-        if (sprite) {
-          sprite.health = 100;
-          if (!sprite.active || !sprite.visible) {
-            sprite.setActive(true).setVisible(true);
-          }
-          this.randomPozSprtHard(sprite);
-        } else {
-          // If there's no dead sprite, exit the loop
-          break;
-        }
-      }
+    //spawn enemies
+    if(this.score % 5 == 0 && this.score >= this.numSprt && this.score != 0){
+      let slimeHP = 400;
+      let mageHP = 500;
+      let ghostHP = 200;
+      this.createSprite(this.score / 5, 'slime', slimeHP, 0.5, this.randomPozSprt);
+      this.createSpriteRanged(this.count, 'mage', mageHP, 0.75, this.spawnSpriteOnWorldEdge);
+      this.createSprite(this.numSprt - (this.score / 5) - this.count, 'sprt', ghostHP, 0.25, this.spawnSpriteOnWorldEdge);
+      this.count++;
+      slimeHP += 100;
+      mageHP += 100;
       if ((this.sprtSpeed + 100) < this.playerSettings.speed) {
-        this.sprtSpeed += 10;
+          this.sprtSpeed += 10;
       }
       this.numSprt++;
       this.score = 0;
+      
+    }else if(this.score >= this.numSprt){ 
+      this.createSprite(this.numSprt, 'sprt', 200, 0.25, this.spawnSpriteOnWorldEdge);
+      
+
+      if ((this.sprtSpeed + 100) < this.playerSettings.speed) {
+          this.sprtSpeed += 10;
+      }
+
+      this.numSprt++;
+      this.score = 0;
     }
+
     
     //move sprt and handle projectile sprt collision
     this.spritePool.children.iterate((sprt) => {
@@ -277,8 +338,31 @@ class Scene1 extends Phaser.Scene {
       }
     }, this);
 
+    //move ranged
+    this.spritePoolRanged.children.iterate((sprt) => {
+      if (sprt.visible && sprt.active){
+        
+        if(sprt.x > this.player.x){
+          sprt.setFlipX(true);
+        }else{
+          sprt.setFlipX(false);
+        }
+
+        if (Phaser.Math.Distance.Between(sprt.x, sprt.y, this.player.x, this.player.y) > 500) {
+          this.physics.moveToObject(sprt, this.player, this.sprtSpeed - 100);
+        } else {
+          sprt.setVelocity(0);
+
+          this.fireEnemyProjectile(sprt);
+        } 
+      }
+    }, this);
+
     // Stop when no player input
     this.player.setVelocity(0);
+    if(!(this.keys.A.isDown || this.keys.W.isDown || this.keys.S.isDown || this.keys.D.isDown || this.keys.LEFT.isDown || this.keys.UP.isDown || this.keys.DOWN.isDown || this.keys.RIGHT.isDown)){
+      this.player.play('idle');
+    }
     
     // Player movement
     if (this.keys.A.isDown || this.keys.LEFT.isDown) {
@@ -317,6 +401,7 @@ class Scene1 extends Phaser.Scene {
       console.log("Current player damage " + this.playerSettings.projectileDamage);
       console.log("Current player Projectile speed " + this.playerSettings.projectileSpeed);
       console.log("Current player hp " + this.playerSettings.playerHP);
+      console.log("Current player pierce " + this.playerSettings.pierce);
     }
     if(this.playerSettings.expCount % this.counter == 1 && this.goIn == false){
       this.goIn = true;
@@ -333,18 +418,17 @@ class Scene1 extends Phaser.Scene {
       let projectile = this.projectilePool.getFirstDead(false);
 
       if (projectile) {
+        projectile.pierceCount = this.playerSettings.pierce;
+        projectile.lastHit = null;
         projectile.setActive(true).setVisible(true);
         projectile.setPosition(this.player.x, this.player.y);
-
-        projectile.setVelocity(this.playerSettings.projectileSpeed);
 
         const worldX = this.input.activePointer.worldX;
         const worldY = this.input.activePointer.worldY;
 
-        this.physics.moveTo(projectile, worldX, worldY, 500);
+        this.physics.moveTo(projectile, worldX, worldY, this.playerSettings.projectileSpeed);
 
         projectile.body.setCollideWorldBounds(true);
-
         projectile.body.onWorldBounds = true
         projectile.body.world.on('worldbounds', function(body) {
             if (body.gameObject === projectile) {
@@ -371,26 +455,61 @@ class Scene1 extends Phaser.Scene {
 
   // Destroy the sprite and projectile upon collision with the projectile
   projectileSpriteCollision(projectile, sprt) {
-    if (sprt.active && projectile.active){
-      this.projectilePool.killAndHide(projectile);
-      projectile.setVelocity(0);
-      projectile.body.reset(0, 0);
+    if (sprt.active && projectile.active && projectile.lastHit !== sprt){
+      // Decrease the pierce count of the projectile
+      projectile.pierceCount--;
 
+      if(this.spritePool.contains(sprt)){
+        this.enemy = true;
+      }else{
+        this.enemy = false;
+      }
+  
       sprt.health -= this.playerSettings.projectileDamage;
-
+      projectile.lastHit = sprt;
+  
       if (sprt.health <= 0) {
         let exp = this.expPool.getFirstDead(false);
         if (exp) {
-            exp.setActive(true).setVisible(true);
             exp.setPosition(sprt.x, sprt.y);
+            exp.setActive(true).setVisible(true);
         };
-
+  
         this.physics.overlap(this.player, sprt, null, null, this);
         this.physics.overlap(projectile, sprt, null, null, this);
         sprt.setVelocity(0);
-        this.spritePool.killAndHide(sprt);
+        if(this.enemy){
+          this.spritePool.killAndHide(sprt);
+        }else{
+          this.spritePoolRanged.killAndHide(sprt);
+        }
         this.score++;
         this.actScore += 100;
+
+        if (Math.random() < 0.1) {
+          let powerUp = this.powerUpPool.getFirstDead(false);
+          if (powerUp) {
+            powerUp.setActive(true).setVisible(true);
+            powerUp.setPosition(sprt.x + 30, sprt.y + 10);
+          }
+        }
+      }
+  
+      // Only kill and hide the projectile if it has no more pierce count
+      if (projectile.pierceCount <= 0) {
+        this.projectilePool.killAndHide(projectile);
+        projectile.setVelocity(0);
+        projectile.body.reset(0, 0);
+      }
+  
+      let closestSprite = this.findClosestSprite(projectile);
+      if (closestSprite) {
+        // Delay the resetting of the lastHit property
+        this.time.delayedCall(3000, () => {
+          projectile.lastHit = null;
+        });
+        let direction = new Phaser.Math.Vector2(closestSprite.x - projectile.x, closestSprite.y - projectile.y).normalize();
+        projectile.setVelocity(direction.x * this.playerSettings.projectileSpeed, direction.y * this.playerSettings.projectileSpeed);
       }
     }
   }
@@ -404,12 +523,49 @@ class Scene1 extends Phaser.Scene {
     }
   }
 
+  fireEnemyProjectile(sprt) {
+    // Check if enough time has passed since the last shot
+    if (!sprt.lastShot || this.time.now - sprt.lastShot > 2000) {
+      let projectile = this.projectilePoolEnemy.getFirstDead(false);
+      if (projectile) {
+        // Set the projectile's position and make it visible and active
+        projectile.setPosition(sprt.x, sprt.y).setActive(true).setVisible(true);
+    
+        // Move the projectile towards the player
+        this.physics.moveToObject(projectile, this.player, 300); // Adjust the speed as needed
+
+        // Record the time of the shot
+        sprt.lastShot = this.time.now;
+      }
+
+      projectile.body.setCollideWorldBounds(true);
+      projectile.body.onWorldBounds = true
+      projectile.body.world.on('worldbounds', function(body) {
+          if (body.gameObject === projectile) {
+              projectile.setActive(false).setVisible(false);
+              projectile.setVelocity(0);
+              projectile.body.reset(0, 0);
+          }
+      }, this);
+    }
+  }
+
+  enemyProjectilePlayerCollision(player, sprt) {
+    if (sprt.active && sprt.visible && (!this.playerSettings.isInv && this.playerSettings.playerHP > 0)) {
+      this.playerSettings.playerHP--;
+      this.playerSettings.isInv = true;
+      this.playerSettings.invTimer = this.time.now + this.playerSettings.invDuration;
+      sprt.setActive(false).setVisible(false);
+      sprt.setVelocity(0);
+      sprt.body.reset(0, 0);
+    }
+  }
+
   playerExpCollision(player, exp){
     if(exp.visible && exp.active){
       this.expPool.killAndHide(exp);
       exp.body.reset(0, 0);
       this.playerSettings.expCount++;
-      this.physics.overlap(this.player, exp, null, null, this);
     }
 
   }
@@ -472,6 +628,103 @@ class Scene1 extends Phaser.Scene {
         case 4:
             sprite.setPosition(Phaser.Math.Between(camera.worldView.left, camera.worldView.right), camera.worldView.bottom + edgeBuffer);
         break;
+    }
+  }
+
+  spawnSpriteOnWorldEdge(sprite) {
+    const worldBounds = this.physics.world.bounds;
+    const edgeBuffer = 0;
+
+    let st = Math.floor(Math.random() * 4) + 1;
+
+    switch (st) {
+        case 1:
+            sprite.setPosition(worldBounds.left - edgeBuffer, Phaser.Math.Between(worldBounds.top, worldBounds.bottom));
+            break;
+
+        case 2:
+            sprite.setPosition(Phaser.Math.Between(worldBounds.left, worldBounds.right), worldBounds.top - edgeBuffer);
+            break;
+
+        case 3:
+            sprite.setPosition(worldBounds.right + edgeBuffer, Phaser.Math.Between(worldBounds.top, worldBounds.bottom));
+            break;
+
+        case 4:
+            sprite.setPosition(Phaser.Math.Between(worldBounds.left, worldBounds.right), worldBounds.bottom + edgeBuffer);
+            break;
+    }
+  }
+
+  createSprite(num, texture, health, scale, positionFunc) {
+    for (let i = 0; i <= num; i++) {
+        let sprite = this.spritePool.getFirstDead(false);
+        if (sprite) {
+            this.activateSprite(sprite, texture, health, scale);
+            positionFunc.call(this, sprite);
+        } else {
+            // If theres no dead sprite exit the loop
+            break;
+        }
+    }
+  }
+
+  createSpriteRanged(num, texture, health, scale, positionFunc) {
+    for (let i = 0; i <= num; i++) {
+        let sprite = this.spritePoolRanged.getFirstDead(false);
+        if (sprite) {
+            this.activateSprite(sprite, texture, health, scale);
+            positionFunc.call(this, sprite);
+        } else {
+            // If theres no dead sprite exit the loop
+            break;
+        }
+    }
+  }
+
+  activateSprite(sprite, texture, health, scale) {
+    sprite.setTexture(texture);
+    sprite.health = health;
+    sprite.setScale(scale);
+    if (!sprite.active || !sprite.visible) {
+        sprite.setActive(true).setVisible(true);
+    }
+  }
+
+  findClosestSprite(projectile) {
+    let closestSprite = null;
+    let closestDistance = Infinity;
+    
+    if(this.enemy){
+      this.spritePool.getChildren().forEach((sprt) => {
+        if (sprt.active && sprt !== projectile.lastHit) {
+          let distance = Phaser.Math.Distance.Between(projectile.x, projectile.y, sprt.x, sprt.y);
+          if (distance < closestDistance) {
+            closestSprite = sprt;
+            closestDistance = distance;
+          }
+        }
+      });
+    }else{
+      this.spritePoolRanged.getChildren().forEach((sprt) => {
+        if (sprt.active && sprt !== projectile.lastHit) {
+          let distance = Phaser.Math.Distance.Between(projectile.x, projectile.y, sprt.x, sprt.y);
+          if (distance < closestDistance) {
+            closestSprite = sprt;
+            closestDistance = distance;
+          }
+        }
+      });
+    }
+  
+    return closestSprite;
+  }
+
+  applyPowerUp(player, powerUp) {
+    if (powerUp.active && powerUp.visible && this.playerSettings.playerHP < this.playerSettings.playerMaxHP) {
+      powerUp.setActive(false).setVisible(false);
+      powerUp.body.reset(0, 0);
+      this.playerSettings.playerHP++;
     }
   }
 }

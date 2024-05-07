@@ -10,9 +10,10 @@ class Powers extends Phaser.Scene {
         // Define the powers
         const powers = [
             { name: ' Player Speed', apply: this.applySpeedPower },
-            { name: ' Player Damage', apply: this.applyProjectileDamagePower },
+            // { name: ' Player Damage', apply: this.applyProjectileDamagePower },
             { name: '   Player HP', apply: this.applyHpPower },
-            { name: 'Projectile Speed', apply: this.applyProjectileSpeedPower }
+            { name: 'Projectile Speed', apply: this.applyProjectileSpeedPower },
+            { name: 'Projectile Bounce', apply: this.applyPiercePower }
             //{ name: '   Fire Rate', apply: this.applyFireRatePower } 
         ];
 
@@ -30,7 +31,7 @@ class Powers extends Phaser.Scene {
 
     assignPowerToRectangle(rectangle, power) {
         this.add.rectangle(rectangle.x, rectangle.y, 290, 50, 0x123456);
-        if(power.name === 'Projectile Speed') {
+        if(power.name === 'Projectile Speed' || power.name === 'Projectile Bounce') {
             this.add.text(rectangle.x - 120, rectangle.y - 10, power.name, { fontSize: '24px', fill: '#FFFFFF' });
         }else{
             this.add.text(rectangle.x - 100, rectangle.y - 10, power.name, { fontSize: '24px', fill: '#FFFFFF' });
@@ -46,7 +47,7 @@ class Powers extends Phaser.Scene {
     }
 
     applyProjectileDamagePower() {
-        this.scene.get('Scene1').playerSettings.projectileDamage += 10;
+        this.scene.get('Scene1').playerSettings.projectileDamage += 50;
         this.scene.stop("Powers");
         this.scene.resume("Scene1");
     }
@@ -60,6 +61,12 @@ class Powers extends Phaser.Scene {
 
     applyProjectileSpeedPower() {
         this.scene.get('Scene1').playerSettings.projectileSpeed += 10;
+        this.scene.stop("Powers");
+        this.scene.resume("Scene1");
+    }
+
+    applyPiercePower() {
+        this.scene.get('Scene1').playerSettings.pierce += 1;
         this.scene.stop("Powers");
         this.scene.resume("Scene1");
     }
