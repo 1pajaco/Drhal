@@ -100,7 +100,7 @@ class Scene1 extends Phaser.Scene {
     
     // Create sprite pool
     this.spritePool = this.physics.add.group({
-      maxSize: 50,
+      maxSize: 100,
       collideWorldBounds: true,
       bounceX: 0.5, 
       bounceY: 0.5
