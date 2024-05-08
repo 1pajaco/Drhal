@@ -101,7 +101,6 @@ class Scene1 extends Phaser.Scene {
     // Create sprite pool
     this.spritePool = this.physics.add.group({
       maxSize: 100,
-      collideWorldBounds: true,
       bounceX: 0.5, 
       bounceY: 0.5
     });
@@ -114,7 +113,6 @@ class Scene1 extends Phaser.Scene {
     // Create ranged sprite pool
     this.spritePoolRanged = this.physics.add.group({
       maxSize: 50,
-      collideWorldBounds: true,
       bounceX: 0.5, 
       bounceY: 0.5
     });
@@ -267,7 +265,7 @@ class Scene1 extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.spritePool, this.playerSpriteCollision, null, this);
     this.physics.add.overlap(this.player, this.spritePoolRanged, this.playerSpriteCollision, null, this);
     this.physics.add.overlap(this.player, this.expPool, this.playerExpCollision, null, this);
-    this.physics.add.collider(this.spritePool, this.spritePool);
+    //this.physics.add.collider(this.spritePool, this.spritePool); very bad for performance
     this.physics.add.overlap(this.player, this.powerUpPool, this.applyPowerUp, null, this);
 
   //bcreate
